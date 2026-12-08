@@ -481,6 +481,9 @@
     let randomZone = 8; // Take-a-chance zone: 6, 8, or 10 (full board)
     let selectedLevelIndex = 0; // Practise-games level; buttons live inside the LEVEL card
     let dishSelectTime = 0;
+    // Tap-tap detector: iPhone Safari/WebView doesn't reliably fire dblclick on a
+    // quick double-tap, so two clicks on the same cell within 500 ms count as one.
+    let lastTap = null, lastTapDblTime = 0;
     let COLS = 10, ROWS = 10;
     let board = []; 
     let gameState = 'SETUP'; // SETUP, PLAYING, WON, EDITOR
@@ -884,8 +887,9 @@
                     }
                 }
 
-                cell.onclick = () => handleCellClick(x, y);
-                cell.ondblclick = () => handleCellDblClick(x, y);
+                cell.onclick = () => { handleCellClick(x, y); detectTapTap(x, y); };
+                // Native dblclick only if the tap-tap detector didn't already handle it.
+                cell.ondblclick = () => { if (Date.now() - lastTapDblTime < 700) return; handleCellDblClick(x, y); };
 
                 if (gameState === 'PLAYING') {
                     if (isMovingDish && selectedDishPos && selectedDishPos.x === x && selectedDishPos.y === y) {
@@ -941,7 +945,7 @@
             } else {
                 statusEl.innerHTML = `カンギーの番！ ターゲット: <b>${targetText}</b>`;
                 turnInfoEl.innerText = dishMoveAvailable
-                    ? "お皿をダブルクリックで移動 — 遠くへのカタパルトジャンプを忘れずに！"
+                    ? "（任意）お皿をダブルクリックで移動 — 遠くへのカタパルトジャンプを忘れずに！"
                     : "お皿を動かしました — さあジャンプ！";
             }
         } else if (gameState === 'WON') {
@@ -983,6 +987,17 @@
                     executeJump(x, y);
                 }
             }
+        }
+    }
+
+    function detectTapTap(x, y) {
+        const now = Date.now();
+        if (lastTap && lastTap.x === x && lastTap.y === y && now - lastTap.t < 500) {
+            lastTap = null;
+            lastTapDblTime = now;
+            handleCellDblClick(x, y);
+        } else {
+            lastTap = { x, y, t: now };
         }
     }
 
